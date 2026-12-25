@@ -1,0 +1,1 @@
+L=/var/log/installer; for i in $(seq 590); do [ -e /var/log/installer/subiquity-curtin-install.conf ] ; grep -q "finish: subiquity/Install/install: SUCCESS\|finish: subiquity/Late/run\|finish: subiquity/Shutdown" $L/subiquity-server-debug.log && { echo FINISHED; break; }; sleep 1; done; tail -3 $L/subiquity-server-debug.log | cut -c1-220; ls /var/crash
