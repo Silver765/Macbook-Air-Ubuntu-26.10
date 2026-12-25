@@ -25,7 +25,7 @@ apt install -y apple-t2-audio-config apple-firmware-script
 echo >&2 "===]> Info: Install the T2 kernel... "
 if [ "$SUBIQUITY" = "yes" ]; then
 # Create a fake linux-t2 package with version 0.1 that ships dkms modules instead of the kernel
-apt install -y git
+apt install -y git patch
 
 conf=$RANDOM
 mkdir t2
@@ -70,6 +70,7 @@ chmod a+x ./DEBIAN/prerm
 cd ./usr/src
 
 git clone --depth 1 https://github.com/t2linux/apple-bce-drv.git ./apple-bce-0.2
+patch -d ./apple-bce-0.2 -p1 < /tmp/setup_files/patches/apple-bce-no-strncpy.patch
 cat << 'EOF' > ./apple-bce-0.2/dkms.conf
 PACKAGE_NAME="apple-bce"
 PACKAGE_VERSION="0.2"
@@ -97,10 +98,13 @@ apt install -y ./t2.deb
 rm ./t2.deb
 
 KVER=$(ls /boot | grep generic | grep vmlinuz | cut -d '-' -f 2-)
-dkms install -m apple-bce -v 0.2 -k ${KVER} --force || true
-dkms install -m bcm5974-t2 -v 0.1 -k ${KVER} --force || true
-dkms install -m applesmc-t2 -v 0.1 -k ${KVER} --force || true
-dkms install -m linux-apfs-rw -v 0.1 -k ${KVER} --force || true
+# Stop here if a driver does not build: without apple-bce there is no keyboard or trackpad
+for m in apple-bce/0.2 bcm5974-t2/0.1 applesmc-t2/0.1 linux-apfs-rw/0.1; do
+    dkms install -m "${m%/*}" -v "${m#*/}" -k "${KVER}" --force
+done
+for m in apple-bce bcm5974 applesmc apfs; do
+    modinfo -k "${KVER}" -F filename "$m" | grep -E '/(updates|extra)/'
+done
 else
 apt install -y linux-t2=${KERNEL_VERSION}-${PKGREL}-${CODENAME}
 fi
@@ -126,6 +130,43 @@ echo >&2 "===]> Info: Setup auto-fetch firmware service... "
 curl -s https://raw.githubusercontent.com/t2linux/wiki/refs/heads/master/docs/tools/get-apple-firmware.service -o /etc/systemd/system/get-apple-firmware.service
 
 systemctl enable get-apple-firmware.service
+
+# NOTE: this script alone makes revision 2. The later changes are in ../iso-fixes, see README.md and ISSUES.md.
+
+echo >&2 "===]> Info: Install OpenBubbles (iMessage client) from Flathub... "
+apt install -y flatpak
+flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak install --system -y --noninteractive flathub app.openbubbles.OpenBubbles
+flatpak info --system app.openbubbles.OpenBubbles
+# Ubuntu's App Center does not update Flatpak apps, so update them weekly
+cat <<EOF > /etc/systemd/system/flatpak-update.service
+[Unit]
+Description=Update Flatpak apps
+Wants=network-online.target
+After=network-online.target
+# Not in the live session
+ConditionKernelCommandLine=!boot=casper
+ConditionPathExists=!/cdrom/casper
+
+[Service]
+Type=oneshot
+Nice=19
+IOSchedulingClass=idle
+ExecStart=/usr/bin/flatpak update --system -y --noninteractive
+EOF
+cat <<EOF > /etc/systemd/system/flatpak-update.timer
+[Unit]
+Description=Update Flatpak apps weekly
+
+[Timer]
+OnCalendar=weekly
+RandomizedDelaySec=2h
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+systemctl enable flatpak-update.timer
 
 KERNEL_VERSION=$(dpkg -l | grep -E "^ii  linux-image-[0-9]+\.[0-9]+\.[0-9\.\-]+-generic" | awk '{print $2}' | sed 's/linux-image-\(.*\)-generic/\1/')
 #apt purge -y -qq \

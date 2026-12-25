@@ -2,8 +2,10 @@
 
 set -eu -o pipefail
 
-ROOT_PATH=$(pwd)/work
-OUTPUT_PATH=$(pwd)/output
+# WORK_DIR/OUTPUT_DIR may point elsewhere. WORK_DIR must be on a Linux filesystem.
+ROOT_PATH=${WORK_DIR:-$(pwd)/work}
+OUTPUT_PATH=${OUTPUT_DIR:-$(pwd)/output}
+SQUASH_COMP=${SQUASH_COMP:-zstd -Xcompression-level 15}
 
 FLAVOUR=$1
 if [ "$FLAVOUR" = "ubuntucinnamon" ]; then
@@ -16,16 +18,12 @@ else
     FLAVOUR_CAP=$(echo "${FLAVOUR}" | tr '_-' ' ' | awk '{for(i=1;i<=NF;i++) $i=toupper(substr($i,1,1)) substr($i,2); print}')
 fi
 ISO_MOUNT_DIR="$ROOT_PATH/${FLAVOUR}-original"    # Temporary mount point for the original ISO
-VER=26.04
-CODENAME=resolute
-KERNEL_VERSION=7.3.4
-PKGREL=2
-if [ "$FLAVOUR" = "ubuntu-unity" ]; then
-	ISO_IMAGE=${FLAVOUR}-26.04-desktop-amd64.iso
-else
-	ISO_IMAGE=${FLAVOUR}-26.04.1-desktop-amd64.iso
-fi
-ISO_IMAGE_OUTPUT="${OUTPUT_PATH}/${FLAVOUR}-${VER}-${KERNEL_VERSION}-t2-${CODENAME}.iso"
+VER=26.10
+CODENAME=stonking
+KERNEL_VERSION=7.4.0
+PKGREL=1
+ISO_IMAGE=${FLAVOUR}-${VER}-desktop-amd64.iso
+ISO_IMAGE_OUTPUT="${OUTPUT_PATH}/${FLAVOUR}-${VER}-t2-${CODENAME}.iso"
 ISO_WORK_DIR="$ROOT_PATH/${FLAVOUR}-iso"
 CHROOT_DIR="$ROOT_PATH/${FLAVOUR}-edit"
 CHROOT_DIR_EXTRA="$ROOT_PATH/${FLAVOUR}-edit-extra"
@@ -50,15 +48,23 @@ echo >&2 "===]> Info: Installing required packages..."
 
 apt update && apt update && \
     DEBIAN_FRONTEND=noninteractive apt install -y tzdata \
-	&& apt install -y util-linux rsync squashfs-tools grub-pc-bin grub-common \
+	&& apt install -y util-linux rsync ubuntu-keyring gpgv squashfs-tools grub-pc-bin grub-common \
 	xorriso isolinux grub-efi-amd64-bin mtools dosfstools curl
 
 echo >&2 "===]> Info: Download ISO..."
 if [ "$FLAVOUR" = "ubuntu" ]; then
-    curl -L -o "$(pwd)/${ISO_IMAGE}" "https://releases.ubuntu.com/${VER}/${ISO_IMAGE}"
+    ISO_URL="https://releases.ubuntu.com/${VER}"
 else
-    curl -L -o "$(pwd)/${ISO_IMAGE}" "https://cdimage.ubuntu.com/${FLAVOUR}/releases/${VER}/release/${ISO_IMAGE}"
+    ISO_URL="https://cdimage.ubuntu.com/${FLAVOUR}/releases/${VER}/release"
 fi
+(
+    cd "$ROOT_PATH"
+    curl -fsSLO "${ISO_URL}/SHA256SUMS"
+    curl -fsSLO "${ISO_URL}/SHA256SUMS.gpg"
+    gpgv --keyring /usr/share/keyrings/ubuntu-archive-keyring.gpg SHA256SUMS.gpg SHA256SUMS
+    [ -f "$ISO_IMAGE" ] || { curl -fL --retry 5 -C - -o "${ISO_IMAGE}.part" "${ISO_URL}/${ISO_IMAGE}"; mv "${ISO_IMAGE}.part" "$ISO_IMAGE"; }
+    grep " [*]${ISO_IMAGE}\$" SHA256SUMS | sha256sum -c -
+)
 
 # Run entrypoint.sh to extract and customize the ISO
 echo >&2 "===]> Info: Starting extraction and customization..."
@@ -88,6 +94,7 @@ mkdir -p "${CHROOT_DIR}/tmp/setup_files"
 cp -p "${CHROOT_DIR}/etc/resolv.conf" "${CHROOT_DIR}/etc/resolv.conf.backup"
 cp -p /etc/resolv.conf "${CHROOT_DIR}/etc/resolv.conf"
 cp "$(pwd)/chroot_iso.sh" "${CHROOT_DIR}/tmp/setup_files"
+cp -r "$(pwd)/patches" "${CHROOT_DIR}/tmp/setup_files/"
 ls "${CHROOT_DIR}/tmp/setup_files"
 echo >&2 "===]> Info: Running chroot environment... "
 chroot "${CHROOT_DIR}" /bin/bash -c "KERNEL_VERSION=${KERNEL_VERSION} PKGREL=${PKGREL} SUBIQUITY=${SUBIQUITY} /tmp/setup_files/chroot_iso.sh"
@@ -108,7 +115,7 @@ rm -f "${CHROOT_DIR}/etc/get_apple_firmware_attempted" || true
 
 echo >&2 "===]> Info: Squashing ${FLAVOUR_CAP} file system ... "
 if [ "$SUBIQUITY" = "yes" ]; then
-    mksquashfs "$CHROOT_DIR" "$ISO_WORK_DIR/casper/minimal.squashfs" -comp xz -noappend
+    mksquashfs "$CHROOT_DIR" "$ISO_WORK_DIR/casper/minimal.squashfs" -comp ${SQUASH_COMP} -noappend
     printf "%s" "$(du -sx --block-size=1 "${CHROOT_DIR}" | cut -f1)" >"${ISO_WORK_DIR}"/casper/minimal.size
     chroot "${CHROOT_DIR}" dpkg-query -W --showformat='${Package} ${Version}\n' |   tee "${ISO_WORK_DIR}"/casper/minimal.manifest
     cd ${ISO_WORK_DIR}/casper
@@ -128,7 +135,7 @@ sources:
   id: ${FLAVOUR}-desktop-minimal
   locale_support: none
   name:
-    en: ${FLAVOUR_CAP} 26.04 Resolute Raccoon
+    en: ${FLAVOUR_CAP} ${VER}
   path: minimal.squashfs
   size: ${FILESYSTEM_SIZE}
   type: fsimage-layered
@@ -137,7 +144,7 @@ version: 2
 EOF
     cd -
 else
-    mksquashfs "$CHROOT_DIR" "$ISO_WORK_DIR/casper/filesystem.squashfs" -comp xz -noappend
+    mksquashfs "$CHROOT_DIR" "$ISO_WORK_DIR/casper/filesystem.squashfs" -comp ${SQUASH_COMP} -noappend
 fi
 
 # Run create_iso.sh to generate the new ISO
@@ -154,7 +161,7 @@ echo >&2 "===]> Info: Creating iso ... "
 	$(pwd)/02_create_iso.sh"
 # split iso
 
-ISO_SIZE=$(du -m "${OUTPUT_PATH}/${FLAVOUR}-${VER}-${KERNEL_VERSION}-t2-${CODENAME}.iso" | cut -f1)
+ISO_SIZE=$(du -m "${OUTPUT_PATH}/${FLAVOUR}-${VER}-t2-${CODENAME}.iso" | cut -f1)
 if [ "$ISO_SIZE" -gt 6000 ]; then
     SPLIT_SIZE=2000M
 elif [ "$ISO_SIZE" -gt 4500 ]; then
@@ -168,7 +175,7 @@ elif [ "$ISO_SIZE" -gt 2000 ]; then
 else
     SPLIT_SIZE=500M
 fi
-split -b "${SPLIT_SIZE}" -x "${OUTPUT_PATH}/${FLAVOUR}-${VER}-${KERNEL_VERSION}-t2-${CODENAME}.iso" "${OUTPUT_PATH}/${FLAVOUR}-${VER}-${KERNEL_VERSION}-t2-${CODENAME}.iso."
+split -b "${SPLIT_SIZE}" -x "${OUTPUT_PATH}/${FLAVOUR}-${VER}-t2-${CODENAME}.iso" "${OUTPUT_PATH}/${FLAVOUR}-${VER}-t2-${CODENAME}.iso."
 sha256sum "${OUTPUT_PATH}"/*.iso > "${OUTPUT_PATH}/sha256-${FLAVOUR}-${VER}"
 
 
