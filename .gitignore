@@ -1,0 +1,14 @@
+# Never commit images, Apple firmware or recordings from a real Mac
+*.iso
+*.img
+*.dmg
+*.qcow2
+*.bin
+*.clm_blob
+*.txcap_blob
+brcmfmac*
+*.tar*
+*.log
+*.rec
+work/
+output/
