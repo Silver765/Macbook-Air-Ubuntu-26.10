@@ -19,6 +19,11 @@ add(){ # add [apt options] package... : installs, and records the ones that are 
   [ ${#new[@]} = 0 ] || printf '%s\n' "${new[@]}" | sudo tee -a $STATE/packages >/dev/null
   apt_get install -y -q "$@"
 }
+own(){ # own MODE FILE : like put, but leaves a file alone if someone else made it, and records it for --undo
+  if [ -e "$2" ] && ! grep -qxF "$2" $STATE/files 2>/dev/null; then echo "$2 already exists, leaving it alone."; cat >/dev/null; return; fi
+  grep -qxF "$2" $STATE/files 2>/dev/null || echo "$2" | sudo tee -a $STATE/files >/dev/null
+  put "$1" "$2"
+}
 put(){ sudo mkdir -p "$(dirname "$2")"; sudo tee "$2" >/dev/null; sudo chmod "$1" "$2"; }
 
 if [ "${1:-}" = --undo ]; then
@@ -38,6 +43,12 @@ if [ "${1:-}" = --undo ]; then
     /usr/local/bin/run-windows-program /usr/local/sbin/trim-wine /usr/local/share/applications/run-windows-program.desktop \
     /etc/systemd/journald.conf.d/size.conf /var/lib/wine-trimmed \
     /usr/share/wine/mono/wine-mono-$MONO /usr/share/wine/gecko/wine-gecko-$GECKO-x86 /usr/share/wine/gecko/wine-gecko-$GECKO-x86_64
+  grub=
+  if [ -e $STATE/files ]; then
+    while IFS= read -r f; do case "$f" in /etc/default/grub.d/*) grub=1;; esac; sudo rm -f "$f"; done <$STATE/files
+  fi
+  if [ -n "$grub" ] && command -v update-grub >/dev/null; then sudo update-grub; fi
+  [ ! -e $STATE/crash-tool ] || echo "The crash report tool stays removed. To get it back: sudo apt install kdump-tools"
   [ ! -e $STATE/zram ] || sudo rm -f /etc/systemd/zram-generator.conf /etc/sysctl.d/60-low-memory.conf
   sudo rm -rf $STATE
   gsettings reset org.gnome.desktop.interface enable-animations 2>/dev/null || true
@@ -141,13 +152,64 @@ else
 fi
 printf '[Journal]\nSystemMaxUse=64M\n' | put 644 /etc/systemd/journald.conf.d/size.conf
 gsettings set org.gnome.desktop.interface enable-animations false 2>/dev/null || true
+# kdump-tools sets memory aside for crash reports (512 MB on an 8 GB computer). Skip it if anything else would go too.
+if installed kdump-tools; then
+  others=$(apt-get -s purge kdump-tools | awk '/^(Remv|Purg)/{print $2}' | grep -vxE 'kdump-tools|linux-crashdump|kexec-tools|makedumpfile' || true)
+  if [ -z "$others" ]; then apt_get purge -y -q kdump-tools; sudo touch $STATE/crash-tool
+  else echo "Keeping kdump-tools, because removing it would also remove: ${others//$'\n'/ }"; fi
+fi
 
 say "4/4 Checking for a T2 Mac"
-case "$(cat /sys/class/dmi/id/product_name 2>/dev/null)" in
+model=$(cat /sys/class/dmi/id/product_name 2>/dev/null || true)
+case "$model" in
   MacBookAir8,[12]|MacBookAir9,1|MacBookPro15,[1-4]|MacBookPro16,[1-4])
     if apt-cache show t2-dsp >/dev/null 2>&1; then
       add t2-dsp t2fanrd libpipewire-0.3-modules-extra libspa-0.2-modules-extra
-    else echo "The t2linux repository is missing, so speaker tuning was skipped. Install Ubuntu from the T2 image."; fi;;
+    else echo "The t2linux repository is missing, so speaker tuning was skipped. Install Ubuntu from the T2 image."; fi
+    # Lets browsers and players use the Intel graphics chip to decode video
+    add intel-media-va-driver
+    # Newer T2 kernels renamed the sound driver, so t2-dsp's own rule no longer matches and the tuning never loads.
+    # Only this model has been checked. The others need their own id from t2-dsp's 89-t2-dsp.rules.
+    if [ "$model" = MacBookAir8,1 ]; then
+      echo 'ACTION=="add", SUBSYSTEM=="sound", KERNEL=="card[0-9]*", DRIVERS=="t2bce_audio", ATTR{[dmi/id]product_name}=="MacBookAir8,1", ATTR{id}="t2-8_1"' |
+        own 644 /etc/udev/rules.d/89-t2-dsp-t2bce.rules
+    fi
+    # The keyboard light is recreated on wake, but UPower keeps using the old one until it restarts
+    own 755 /usr/lib/systemd/system-sleep/kbd-backlight-upower <<'K'
+#!/bin/sh
+state=/run/kbd-backlight-upower
+led() {
+    for d in /sys/class/leds/*kbd_backlight; do
+        [ -e "$d" ] && readlink -f "$d" && return
+    done
+}
+case "$1" in
+pre) led >"$state" ;;
+post)
+    [ -s "$state" ] || exit 0
+    old=$(cat "$state"); rm -f "$state"
+    i=0
+    while [ $i -lt 20 ]; do
+        new=$(led)
+        if [ -n "$new" ] && [ "$new" != "$old" ]; then
+            timeout 5 systemctl try-restart upower.service
+            break
+        fi
+        sleep 0.1; i=$((i + 1))
+    done ;;
+esac
+exit 0
+K
+    # Shows the startup animation. The start menu's own settings are left alone, so the older kernel stays easy to pick.
+    if command -v update-grub >/dev/null; then
+      own 644 /etc/default/grub.d/60-startup-animation.cfg <<'G'
+case " $GRUB_CMDLINE_LINUX_DEFAULT " in
+  *" splash "*) ;;
+  *) GRUB_CMDLINE_LINUX_DEFAULT="quiet splash $GRUB_CMDLINE_LINUX_DEFAULT" ;;
+esac
+G
+      sudo update-grub
+    fi;;
   *) echo "Not a T2 MacBook, nothing to add.";;
 esac
 say "Done. Restart, then double-click any .exe or .msi file."

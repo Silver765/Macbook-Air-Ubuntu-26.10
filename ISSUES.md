@@ -18,8 +18,15 @@ pretends to be that Mac. A VM has no T2 chip and no Apple Wi-Fi.
 | 10 | First start from the disk: "LoadImage failed" | No, start it again | VM only |
 | 11 | Encrypted install | Not supported here | Not tested |
 | 12 | Start menu on the stick was never seen | Not solved | Real Mac |
-| 13 | Ubuntu uses a lot of memory | Partly | Containers |
+| 13 | Ubuntu uses a lot of memory | Partly | Real Mac (crash report memory), containers |
 | 14 | Checksum list in the ISO was wrong | Yes | VM |
+| 15 | Speaker tuning never loaded | Yes | Real Mac |
+| 16 | Keyboard light stayed off after sleep | Probably | Real Mac (one wake) |
+| 17 | No startup animation | Yes | Real Mac |
+| 18 | YouTube was choppy in Firefox and Brave | Yes, partly by hand | Real Mac |
+| 19 | Going to sleep took 25 seconds | Yes, an app setting | Real Mac |
+| 20 | Light sensor errors after waking | Avoided | Real Mac |
+| 21 | The Mac got very hot | Yes, a power setting | Real Mac |
 
 ## 1. The ISO had no proper partition table
 
@@ -120,12 +127,73 @@ pretends to be that Mac. A VM has no T2 chip and no Apple Wi-Fi.
 
 - Ubuntu's desktop used almost half of the 8 GB. [`setup-ubuntu.sh`](setup-ubuntu.sh) adds compressed memory (zram),
   limits logs and turns off animations. We haven't measured how much it saves on the Mac.
-- Ubuntu's settings also set aside 512 MB for crash reports on 8 GB machines. Turning that off hasn't been tested.
+- Ubuntu's `kdump-tools` also set aside 512 MB for crash reports. Removing it raised the total from 7287 to 7799 MB on
+  the real Mac and removed nothing else. `setup-ubuntu.sh` now does this, unless other packages would go with it.
 
 ## 14. The checksum list was wrong
 
 - **Cause:** `md5sum.txt` listed itself and files that change while the ISO is made.
 - **Fix:** leave those out. All 800 files in the final ISO check out.
+
+## 15. Speaker tuning never loaded
+
+- **Cause:** the `t2-dsp` package (0.3.0-1) looks for a sound driver called `snd_apple_t2`. Kernel 7.4.0-1-t2 calls it
+  `t2bce_audio`, so the card kept the name "Audio" and the speaker filter didn't stay loaded.
+- **Fix:** one more udev rule, then restart. `setup-ubuntu.sh` adds it on a MacBookAir8,1:
+
+      ACTION=="add", SUBSYSTEM=="sound", KERNEL=="card[0-9]*", DRIVERS=="t2bce_audio", ATTR{[dmi/id]product_name}=="MacBookAir8,1", ATTR{id}="t2-8_1"
+
+- **Other models** need their own id from the package's `89-t2-dsp.rules`. We haven't tried any.
+
+## 16. Keyboard light stayed off after sleep
+
+- **Cause:** the keyboard is detected again on wake, so its light becomes a new device. UPower keeps using the old one
+  ("error writing brightness").
+- **First try:** a udev rule that restarted UPower. It raced with GNOME's power service, so we dropped it.
+- **Fix:** a sleep hook that restarts UPower before the desktop wakes up. `setup-ubuntu.sh` adds it.
+- **Not proven:** the light came back by itself on the one wake we checked, but one error was still logged.
+
+## 17. No startup animation
+
+- **Cause:** the installed system started without `quiet splash`.
+- **Fix:** `setup-ubuntu.sh` adds those options in `/etc/default/grub.d`. It leaves the start menu alone, because the
+  menu is how you pick the older kernel.
+- **To hide the menu too**, set `GRUB_TIMEOUT_STYLE=hidden` and `GRUB_TIMEOUT=2` in `/etc/default/grub`, then run
+  `sudo update-grub`.
+
+## 18. YouTube was choppy in Firefox and Brave
+
+- **Cause:** YouTube sent AV1 video, which this Mac's graphics chip can't decode, so the processor did the work.
+- **Missing driver:** Brave (the `.deb` version) couldn't use the graphics chip at all without `intel-media-va-driver`.
+  `setup-ubuntu.sh` now installs it. The Firefox snap has its own copy.
+- **Fix in Firefox:** open `about:config` and set `media.av1.enabled` to `false`. YouTube then uses a format the
+  graphics chip can decode. The script doesn't change this. The setting was still there after an update to 162.
+- **Fix in Brave:** the `enhanced-h264ify` extension with only **Block AV1** ticked. By default it also blocks VP9 and
+  60 fps, so untick those. It's made by someone else, and we haven't reviewed its code.
+- **Avoid** `--disable-features=Dav1dVideoDecoder`. Brave still tells sites it can play AV1, so videos may not play.
+
+## 19. Going to sleep took 25 seconds
+
+- **Cause:** if an app is keeping the Mac awake when the lid closes, GNOME's power service asks for the screen to be
+  locked while it's already locking, gets no answer and waits 25 seconds.
+- **Fix:** here it was the Claude app's "Keep awake on battery power" setting. With it off, sleep started in 0.8 seconds.
+
+## 20. Light sensor errors after waking
+
+- **Symptom:** "Claiming light sensor failed: Timeout was reached", about 25 seconds after most wakes.
+- **Avoid it:** turn off automatic screen brightness in Settings. We didn't make that the default.
+
+## 21. The Mac got very hot
+
+- **Cause:** it was in the **Performance** power mode. We don't know what set it, and our build scripts don't.
+- **Measured under load:** 100 °C in Performance, 81 °C in Balanced.
+- **Fix:** choose **Balanced** in Settings > Power. Processor power limits that we wrote by hand didn't hold.
+
+## Optional: screen colours
+
+- Notebookcheck's review of the 2018 MacBook Air links a measured colour profile for this screen (panel APPA039). The
+  gain is small: their average colour error went from 1.2 to 0.5. We found no licence that allows sharing the file, so
+  it isn't here. Ubuntu's automatic profile is fine.
 
 ## Messages that look bad but are harmless
 

@@ -23,12 +23,12 @@ the ISO or the firmware. If you only want Ubuntu on a T2 Mac, start with the
 | Starting and installing | Yes | |
 | Keyboard | Yes | |
 | Trackpad | No problems reported | Not checked separately |
-| Sound | Yes, from the stick | |
+| Sound | Yes | Speaker tuning needs `setup-ubuntu.sh` |
 | Wi-Fi | Yes | Needs Apple's firmware |
 | Bluetooth | Finds devices | Pairing not tested |
-| Windows programs | Not confirmed | Tested in containers |
+| Windows programs | Partly | Wine runs its own test commands. No real program tried yet |
 | OpenBubbles | Not confirmed | Preinstalled; signing in not tested |
-| Sleep | Not tested | Known weak spot on T2 Macs |
+| Sleep | Yes, in a few tests | See issues 16, 19 and 20 |
 
 **It doesn't work on Apple silicon Macs (M1 or newer).** For those, see [Asahi Linux](https://asahilinux.org/).
 
@@ -38,6 +38,9 @@ On a normal Ubuntu 26.04 or 26.10:
 
     bash setup-ubuntu.sh          # add
     bash setup-ubuntu.sh --undo   # remove
+
+On T2 Macs it also fixes the speaker tuning (MacBookAir8,1 only), the keyboard light after sleep and the startup
+animation.
 
 ## What's in here
 

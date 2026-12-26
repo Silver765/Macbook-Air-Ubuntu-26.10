@@ -3,6 +3,13 @@
 These notes and commits were written after the work was done. Each commit groups one stage, so commits don't
 match the exact order or time of every edit.
 
+## Setup script update: fixes from daily use (25 December 2026)
+- On T2 Macs, `setup-ubuntu.sh` now fixes the speaker tuning (MacBookAir8,1 only), the keyboard light after sleep and
+  the missing startup animation (issues 15 to 17), and installs the Intel video driver (issue 18)
+- It removes Ubuntu's crash report tool, which frees about 500 MB (issue 13)
+- Notes on video, slow sleep, the light sensor and heat (issues 18 to 21)
+- `--undo` removes the added files, but doesn't bring the crash report tool back
+
 ## Revision 6: Wi-Fi built in, clean shutdown (25 December 2026)
 - MacBookAir8,1 Wi-Fi firmware added to a **private** ISO (issues 5 and 6)
 - The stick is no longer ejected while in use (issue 7)

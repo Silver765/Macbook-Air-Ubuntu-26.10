@@ -95,7 +95,8 @@ A short menu and some text appear at each start. That's normal.
 4. When it says "Done", restart.
 5. Double-click any `.exe` or `.msi` file. The first one takes about a minute longer.
 
-This also tunes Ubuntu for low memory and turns off desktop animations. Not every Windows program works; look
+This also tunes Ubuntu for low memory, turns off desktop animations, and fixes the speaker tuning, the keyboard light
+after sleep and the startup animation. Not every Windows program works; look
 yours up at [appdb.winehq.org](https://appdb.winehq.org/).
 
 If the setup stops partway, for example because the internet dropped, just run it again. To remove what it added,
@@ -149,7 +150,13 @@ help before installing.
 Plug in the USB keyboard and restart. In the startup menu, choose **Advanced options for Ubuntu**, then the
 older entry with **t2** in its name.
 
+**The Mac gets very hot**
+In **Settings > Power**, choose **Balanced** instead of **Performance**.
+
 **Sleep doesn't work well**
+If it takes about 25 seconds to fall asleep, an app is probably keeping the Mac awake. In the Claude app, turn off
+**Keep awake on battery power**.
+
 This is a known weak spot on these Macs. Shut down instead of closing the lid for long periods. t2linux keeps a
 [list of what works](https://wiki.t2linux.org/state/).
 
