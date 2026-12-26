@@ -159,7 +159,8 @@ pretends to be that Mac. A VM has no T2 chip and no Apple Wi-Fi.
 - **Fix:** `setup-ubuntu.sh` adds those options in `/etc/default/grub.d`. It leaves the start menu alone, because the
   menu is how you pick the older kernel.
 - **To hide the menu too**, set `GRUB_TIMEOUT_STYLE=hidden` and `GRUB_TIMEOUT=2` in `/etc/default/grub`, then run
-  `sudo update-grub`.
+  `sudo update-grub`. Our own ISO does this. **Esc** pressed once during those 2 seconds opens the menu. Pressing it
+  again leads to a `grub>` prompt: type `normal`, press Enter, then press Esc once. Tested in a VM only.
 
 ## 18. YouTube was choppy in Firefox and Brave
 

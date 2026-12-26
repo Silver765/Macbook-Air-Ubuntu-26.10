@@ -3,6 +3,11 @@
 These notes and commits were written after the work was done. Each commit groups one stage, so commits don't
 match the exact order or time of every edit.
 
+## Revision 7: fixes from daily use in the ISO (25 December 2026)
+- The setup script's Mac fixes, the Intel video driver and no crash report tool, built into the private ISO
+- The start menu of the installed system is hidden. The stick's own menu isn't
+- Tested in VMs: start, shut down, full offline install, "Restart now", the installed system, Esc for the menu
+
 ## Setup script update: fixes from daily use (25 December 2026)
 - On T2 Macs, `setup-ubuntu.sh` now fixes the speaker tuning (MacBookAir8,1 only), the keyboard light after sleep and
   the missing startup animation (issues 15 to 17), and installs the Intel video driver (issue 18)

@@ -59,7 +59,9 @@ applied by hand, in this order, inside a privileged Ubuntu 26.10 container:
 3. `menu.sh`: start menu
 4. `fwx.sh`, `fwy.sh`, `fwz.sh`: get the Wi-Fi firmware from Apple and compare it
 5. `noeject.sh`, `wifi.sh`, `zp.sh`, `to.sh`: the live system fixes
-6. `asm.sh`: put the ISO together (the scripts in step 5 already run it)
+6. `mac.sh`, `mk2.sh`: the fixes from daily use, then pack everything again
+
+`asm.sh` puts the ISO together. The scripts in steps 5 and 6 already run it.
 
 They use fixed paths: `/w` is the work folder, `/o` is the project folder with `T2-Ubuntu/` and `iso/`, and `/src/test`
 holds the scripts. Read them before running anything. Some erase folders or disks.

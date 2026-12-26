@@ -147,8 +147,13 @@ Wait a few minutes, hold the power button until the Mac turns off, and try once 
 help before installing.
 
 **The keyboard or trackpad stopped after an update**
-Plug in the USB keyboard and restart. In the startup menu, choose **Advanced options for Ubuntu**, then the
-older entry with **t2** in its name.
+Plug in the USB keyboard and restart. The startup menu is hidden: press **Esc once**, within about 2 seconds of the
+screen going black. Choose **Advanced options for Ubuntu**, then the older entry with **t2** in its name.
+
+- **You see `grub>` instead:** Esc was pressed more than once. Type `normal`, press Enter, then press Esc once.
+- **Ubuntu starts anyway:** you were too late. Restart and try again.
+
+This was only tested in a virtual machine, so the timing on a real Mac may differ.
 
 **The Mac gets very hot**
 In **Settings > Power**, choose **Balanced** instead of **Performance**.
