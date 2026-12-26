@@ -86,6 +86,8 @@ A short menu and some text appear at each start. That's normal.
 
 ## Part 5. Windows programs
 
+The ISO doesn't include Windows program support, so this step is still needed if you want it.
+
 1. Copy `setup-ubuntu.sh` to your **Downloads** folder in Ubuntu.
 2. Open Terminal and run:
 
@@ -95,7 +97,7 @@ A short menu and some text appear at each start. That's normal.
 4. When it says "Done", restart.
 5. Double-click any `.exe` or `.msi` file. The first one takes about a minute longer.
 
-This also tunes Ubuntu for low memory, turns off desktop animations, and fixes the speaker tuning, the keyboard light
+This also tunes Ubuntu for low memory, turns off desktop animations and, if they're missing, adds the fixes for the speaker tuning, the keyboard light
 after sleep and the startup animation. Not every Windows program works; look
 yours up at [appdb.winehq.org](https://appdb.winehq.org/).
 

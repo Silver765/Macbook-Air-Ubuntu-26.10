@@ -32,6 +32,26 @@ the ISO or the firmware. If you only want Ubuntu on a T2 Mac, start with the
 
 **It doesn't work on Apple silicon Macs (M1 or newer).** For those, see [Asahi Linux](https://asahilinux.org/).
 
+## Do I need the script or the ISO?
+
+The ISO is private, so if you found this repo on GitHub, install the official T2-Ubuntu and run `setup-ubuntu.sh`. The
+script is also needed after installing from the private ISO if you want Windows programs.
+
+| | Private ISO | `setup-ubuntu.sh` |
+|---|---|---|
+| T2 kernels, installer and shutdown fixes | Yes | No, they're part of the ISO build |
+| Apple's Wi-Fi firmware | Yes | No. See issue 6, or the [t2linux wiki](https://wiki.t2linux.org/) |
+| OpenBubbles | Yes | No |
+| **Windows programs (Wine)** | **No** | **Yes** |
+| Compressed memory, smaller logs, no animations | No | Yes |
+| Speaker tuning (MacBookAir8,1) | Yes | Yes |
+| Keyboard light after sleep | Yes | Yes |
+| Startup animation | Yes | Yes |
+| Intel video driver | Yes | Yes, on T2 Macs |
+| Crash report tool removed (about 500 MB) | Yes | Yes |
+| Hidden start menu | Yes | No |
+| Video, sleep, light sensor and heat settings | No | No. Set these yourself: issues 18 to 21 |
+
 ## Windows programs and low memory
 
 On a normal Ubuntu 26.04 or 26.10:
